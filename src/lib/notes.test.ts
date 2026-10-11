@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  fieldNameMatches,
+  isDirty,
+  needsReplaceConfirm,
+  prependNote,
+  richToPlain,
+  workspaceKind,
+} from "./notes.ts";
+
+describe("richToPlain", () => {
+  it("flattens paragraphs, breaks, and mentions", () => {
+    const text = richToPlain({
+      type: "doc",
+      version: 1,
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Hello " },
+            { type: "mention", attrs: { text: "@Aria" } },
+            { type: "hardBreak" },
+            { type: "text", text: "next line" },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Flush lip" }] }] },
+          ],
+        },
+      ],
+    });
+    assert.equal(text, "Hello @Aria\nnext line\n• Flush lip");
+  });
+});
+
+describe("prependNote", () => {
+  it("puts the note on the first lines of an empty description", () => {
+    const result = prependNote(null, "Aria wants the lip flush.");
+    assert.equal(result.skippedDuplicate, false);
+    assert.equal(richToPlain(result.value), "Aria wants the lip flush.");
+  });
+
+  it("keeps the existing description under the moved note", () => {
+    const result = prependNote(
+      {
+        type: "doc",
+        version: 1,
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Rev D window." }] }],
+      },
+      "Line one\nLine two",
+    );
+    assert.equal(richToPlain(result.value), "Line one\nLine two\n\nRev D window.");
+  });
+
+  it("does not duplicate a note that is already the top of the description", () => {
+    const description = {
+      type: "doc",
+      version: 1,
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Already here." }] },
+        { type: "paragraph", content: [{ type: "text", text: "Older body." }] },
+      ],
+    };
+    const result = prependNote(description, "Already here.");
+    assert.equal(result.skippedDuplicate, true);
+    assert.equal(result.value, description);
+  });
+
+  it("preserves rich-text note blocks when the field is a document", () => {
+    const raw = {
+      type: "doc",
+      version: 1,
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Ask " },
+            { type: "mention", attrs: { text: "@millwork" } },
+          ],
+        },
+      ],
+    };
+    const result = prependNote(null, "Ask @millwork", raw);
+    assert.deepEqual(result.value, raw);
+  });
+
+  it("prepends plain text descriptions used by older Jira fields", () => {
+    const result = prependNote("Existing body", "Moved note");
+    assert.equal(result.value, "Moved note\n\nExisting body");
+  });
+});
+
+describe("workspace and field matching", () => {
+  it("recognizes the two engineering workspaces", () => {
+    assert.equal(workspaceKind("Hardware Engineering"), "hardware");
+    assert.equal(workspaceKind("R&D"), "rnd");
+    assert.equal(workspaceKind("Research & Development"), "rnd");
+    assert.equal(workspaceKind("Platform"), null);
+  });
+
+  it("matches Customer Note and Customer Notes", () => {
+    assert.equal(fieldNameMatches("Customer Notes", "Customer Notes"), true);
+    assert.equal(fieldNameMatches("Customer Note", "Customer Notes"), true);
+    assert.equal(fieldNameMatches("Acceptance notes", "Customer Notes"), false);
+  });
+});
+
+describe("edit state", () => {
+  it("treats a transfer or a typed note as unsaved", () => {
+    assert.equal(isDirty({ transferred: true, newCustomerNotes: "" }), true);
+    assert.equal(isDirty({ transferred: false, newCustomerNotes: "  " }), false);
+    assert.equal(isDirty({ transferred: false, newCustomerNotes: "Quieter coil" }), true);
+  });
+
+  it("asks before replacing a note that was not moved", () => {
+    assert.equal(
+      needsReplaceConfirm({
+        transferred: false,
+        customerNotes: "Old",
+        newCustomerNotes: "New",
+      }),
+      true,
+    );
+    assert.equal(
+      needsReplaceConfirm({
+        transferred: true,
+        customerNotes: "Old",
+        newCustomerNotes: "New",
+      }),
+      false,
+    );
+  });
+});

@@ -22,7 +22,7 @@ import {
 } from "@/lib/notes";
 import type { ApplyResult, ApplyUpdate, ConnectionInfo, EpicRow, FieldOption, ProjectOption } from "@/lib/types";
 
-type Phase = "checking" | "connect" | "desk";
+type Phase = "checking" | "access" | "connect" | "desk";
 type Source = "sample" | "live";
 
 type LoadedEpic = Omit<
@@ -109,6 +109,9 @@ export function NotesDesk() {
   const [fieldName, setFieldName] = useState(DEFAULT_FIELD_NAME);
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [accessInput, setAccessInput] = useState("");
+  const [accessError, setAccessError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
   const [selectedFieldIds, setSelectedFieldIds] = useState<string[]>([]);
   const [selectedProjectKeys, setSelectedProjectKeys] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -123,6 +126,12 @@ export function NotesDesk() {
     let cancelled = false;
     (async () => {
       try {
+        const gate = await readJson<{ required?: boolean; granted?: boolean }>(await fetch("/api/access"));
+        if (cancelled) return;
+        if (gate.required && !gate.granted) {
+          setPhase("access");
+          return;
+        }
         const response = await fetch("/api/jira/session");
         const data = await readJson<ConnectionInfo & { connected?: boolean; stale?: boolean }>(response);
         if (cancelled) return;
@@ -377,6 +386,71 @@ export function NotesDesk() {
     );
   }
 
+  async function unlock(event: React.FormEvent) {
+    event.preventDefault();
+    setUnlocking(true);
+    setAccessError(null);
+    try {
+      const response = await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: accessInput }),
+      });
+      const data = await readJson<{ granted?: boolean }>(response);
+      if (!response.ok) throw new Error(data.error || "That access code is not recognized.");
+      setPhase("checking");
+      const session = await fetch("/api/jira/session");
+      const account = await readJson<ConnectionInfo & { connected?: boolean }>(session);
+      if (account.connected && account.projects && account.fields) {
+        setConnection(account);
+        const suggested = account.projects.filter((project) => project.suggested).map((project) => project.key);
+        const matched = account.fields.filter((field) => field.matched).map((field) => field.id);
+        setSelectedProjectKeys(suggested);
+        setSelectedFieldIds(matched);
+        setPhase("desk");
+        if (suggested.length > 0 && matched.length > 0) await loadLive(suggested, matched, account);
+        else setPickerOpen(true);
+      } else {
+        setPhase("connect");
+      }
+    } catch (error) {
+      setAccessError(error instanceof Error ? error.message : "That access code is not recognized.");
+      setPhase("access");
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
+  if (phase === "access") {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center px-5 py-10">
+        <p className="text-xs font-medium tracking-[0.16em] text-primary uppercase">Walker Digital Table Systems</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Customer notes</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+          One shared Jira connection is already on this server. Enter the team access code. You do not need your own
+          API token.
+        </p>
+        <form onSubmit={unlock} className="mt-8 space-y-4 rounded-2xl border bg-card p-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="access-code">Team access code</Label>
+            <Input
+              id="access-code"
+              type="password"
+              value={accessInput}
+              onChange={(event) => setAccessInput(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </div>
+          {accessError ? <p className="text-sm text-destructive">{accessError}</p> : null}
+          <Button type="submit" disabled={unlocking}>
+            {unlocking ? "Checking…" : "Open the sheet"}
+          </Button>
+        </form>
+      </main>
+    );
+  }
+
   if (phase === "connect") {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-5 py-10">
@@ -458,7 +532,7 @@ export function NotesDesk() {
           <div className="flex flex-wrap items-center gap-2">
             {source === "live" && connection ? (
               <span className="text-xs text-muted-foreground">
-                {connection.displayName} · {connection.site.replace("https://", "")}
+                Saves are written as {connection.displayName}
               </span>
             ) : (
               <Badge variant="outline">Sample data</Badge>

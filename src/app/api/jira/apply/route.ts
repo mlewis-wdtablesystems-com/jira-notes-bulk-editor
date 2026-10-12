@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { applyUpdates } from "@/lib/jira";
 import { isAdfDoc } from "@/lib/notes";
 import { readSession, sessionCookieName } from "@/lib/session";
+import { rejectIfLocked } from "@/lib/require-access";
 import type { ApplyUpdate } from "@/lib/types";
 
 function isUpdate(value: unknown): value is ApplyUpdate {
@@ -22,6 +23,8 @@ function isUpdate(value: unknown): value is ApplyUpdate {
 }
 
 export async function POST(request: Request) {
+  const locked = await rejectIfLocked();
+  if (locked) return locked;
   const jar = await cookies();
   const session = await readSession(jar.get(sessionCookieName())?.value);
   if (!session) {

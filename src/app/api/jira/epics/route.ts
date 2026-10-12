@@ -2,8 +2,11 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { JiraError, loadEpics } from "@/lib/jira";
 import { readSession, sessionCookieName } from "@/lib/session";
+import { rejectIfLocked } from "@/lib/require-access";
 
 export async function POST(request: Request) {
+  const locked = await rejectIfLocked();
+  if (locked) return locked;
   const jar = await cookies();
   const session = await readSession(jar.get(sessionCookieName())?.value);
   if (!session) {

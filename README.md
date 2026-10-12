@@ -29,9 +29,18 @@ This Cloud Agent cannot attach the company Jira MCP server after the run has sta
 
 Until that server is on a new run, this app uses the Jira REST API. If `.env.local` contains `JIRA_EMAIL` and `JIRA_API_TOKEN`, the sheet signs in with those on startup. That file is gitignored. Do not put the token in source.
 
-1. Create an API token at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens).
-2. Connect with your Atlassian email and that token.
-3. The token is kept for this browser session in a gitignored `.data/sessions.json` file. It is not committed.
+## Share one token with the team
+
+Colleagues do not each create a Jira token. The server holds one token and every browser uses it. Jira records every save under that Atlassian account.
+
+This preview on `127.0.0.1` is only reachable on the machine running the app. To let other people open it:
+
+1. Run the app on a computer the team can reach. `npm start` listens on `0.0.0.0:43123`.
+2. Put the same `JIRA_SITE`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` in that machine's `.env.local` or host environment. Do not commit the token, and do not send it in chat.
+3. Set `APP_ACCESS_CODE` to a team password before the URL is shared. Colleagues enter that code. They never see the Jira token.
+4. Tell them the page URL and the access code. The header shows which account Jira will record.
+
+Two people can edit the same epic at once. The last save wins.
 
 The sheet loads the Hardware (or Hardware Engineering) and Research and Development (or R&D) spaces, and a field named Customer Notes. If the names differ, pick the spaces and the field in **Workspaces**.
 

@@ -4,8 +4,11 @@ import { JiraError, loadAccount } from "@/lib/jira";
 import { DEFAULT_FIELD_NAME } from "@/lib/notes";
 import { serverCredentials } from "@/lib/server-credentials";
 import { createSession, deleteSession, readSession, sessionCookieName } from "@/lib/session";
+import { rejectIfLocked } from "@/lib/require-access";
 
 export async function GET(request: Request) {
+  const locked = await rejectIfLocked();
+  if (locked) return locked;
   const url = new URL(request.url);
   const fieldName = url.searchParams.get("fieldName")?.trim() || DEFAULT_FIELD_NAME;
   const jar = await cookies();
@@ -71,6 +74,8 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE() {
+  const locked = await rejectIfLocked();
+  if (locked) return locked;
   const jar = await cookies();
   const id = jar.get(sessionCookieName())?.value;
   await deleteSession(id);

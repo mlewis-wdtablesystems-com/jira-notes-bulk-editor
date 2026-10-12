@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 43123",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/notes.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/notes.test.ts src/lib/access.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

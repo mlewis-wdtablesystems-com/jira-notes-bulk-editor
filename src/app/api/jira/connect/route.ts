@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import { JiraError, loadAccount } from "@/lib/jira";
 import { DEFAULT_FIELD_NAME, DEFAULT_SITE, normalizeSite } from "@/lib/notes";
 import { createSession, sessionCookieName } from "@/lib/session";
+import { rejectIfLocked } from "@/lib/require-access";
 
 export async function POST(request: Request) {
+  const locked = await rejectIfLocked();
+  if (locked) return locked;
   let body: { site?: string; email?: string; token?: string; fieldName?: string };
   try {
     body = await request.json();

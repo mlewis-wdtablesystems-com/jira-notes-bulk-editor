@@ -37,6 +37,7 @@ type JiraIssue = {
     summary?: string;
     description?: unknown;
     status?: { name?: string; statusCategory?: { key?: string } };
+    priority?: { name?: string };
     project?: { id?: string; key?: string; name?: string };
   };
 };
@@ -173,7 +174,7 @@ async function loadProjects(auth: JiraAuth): Promise<ProjectOption[]> {
 async function searchIssues(auth: JiraAuth, jql: string, fieldIds: string[]) {
   const issues: JiraIssue[] = [];
   let nextPageToken: string | undefined;
-  const fields = ["summary", "status", "description", "project", "issuetype", ...fieldIds];
+  const fields = ["summary", "status", "priority", "description", "project", "issuetype", ...fieldIds];
 
   for (let page = 0; page < 20; page += 1) {
     const body: Record<string, unknown> = { jql, maxResults: 100, fields };
@@ -253,6 +254,7 @@ export async function loadEpics(
         workspaceName: issue.fields.project?.name ?? "",
         status: issue.fields.status?.name ?? "",
         statusCategory: issue.fields.status?.statusCategory?.key ?? "",
+        priority: issue.fields.priority?.name ?? "",
         browseUrl: `${auth.site}/browse/${issue.key}`,
         fieldId: field?.id ?? null,
         notesFormat,

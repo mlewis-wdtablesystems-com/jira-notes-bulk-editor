@@ -34,6 +34,7 @@ export type EpicRow = {
   workspaceName: string;
   status: string;
   statusCategory: string;
+  priority: string;
   browseUrl: string;
   fieldId: string | null;
   notesFormat: "plain" | "adf";

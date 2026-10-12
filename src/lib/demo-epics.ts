@@ -4,7 +4,14 @@ import { plainToAdf, richToPlain } from "@/lib/notes";
 function epic(
   partial: Pick<
     EpicRow,
-    "key" | "summary" | "workspaceKey" | "workspaceName" | "status" | "statusCategory" | "customerNotes"
+    | "key"
+    | "summary"
+    | "workspaceKey"
+    | "workspaceName"
+    | "status"
+    | "statusCategory"
+    | "priority"
+    | "customerNotes"
   > & { descriptionText: string },
 ): EpicRow {
   const description =
@@ -18,6 +25,7 @@ function epic(
     workspaceName: partial.workspaceName,
     status: partial.status,
     statusCategory: partial.statusCategory,
+    priority: partial.priority,
     browseUrl: `https://wdtablesystems.atlassian.net/browse/${partial.key}`,
     fieldId: "customfield_sample",
     notesFormat: "plain",
@@ -40,7 +48,8 @@ function epic(
 export const demoEpics: EpicRow[] = [
   epic({
     key: "HE-214",
-    summary: "Chip tray RFID window, rev D",
+    summary: "P318 - Chip tray RFID window, rev D",
+    priority: "P10",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "In Progress",
@@ -51,7 +60,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "HE-198",
-    summary: "Dealer display bezel, high-limit",
+    summary: "P211 - Dealer display bezel, high-limit",
+    priority: "P1",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "To Do",
@@ -61,7 +71,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "HE-176",
-    summary: "Bill validator cage",
+    summary: "P258 - Bill validator cage",
+    priority: "P3",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "In Progress",
@@ -72,7 +83,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "HE-155",
-    summary: "Shoe sensor harness",
+    summary: "P190 - Shoe sensor harness",
+    priority: "P2",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "In Review",
@@ -83,7 +95,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "HE-241",
-    summary: "Blackjack insert fitment",
+    summary: "P283 - Blackjack insert fitment",
+    priority: "P10",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "Blocked",
@@ -94,7 +107,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "HE-090",
-    summary: "Bellagio punch list",
+    summary: "P317 - Bellagio punch list",
+    priority: "P5",
     workspaceKey: "HE",
     workspaceName: "Hardware Engineering",
     status: "Done",
@@ -104,7 +118,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "RD-88",
-    summary: "Next-gen chip coil",
+    summary: "P277 - Next-gen chip coil",
+    priority: "P1",
     workspaceKey: "RD",
     workspaceName: "R&D",
     status: "In Progress",
@@ -116,6 +131,7 @@ export const demoEpics: EpicRow[] = [
   epic({
     key: "RD-102",
     summary: "Table camera mast",
+    priority: "P1",
     workspaceKey: "RD",
     workspaceName: "R&D",
     status: "To Do",
@@ -125,7 +141,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "RD-77",
-    summary: "Felt wear sensor",
+    summary: "P309 - Felt wear sensor",
+    priority: "P2",
     workspaceKey: "RD",
     workspaceName: "R&D",
     status: "In Progress",
@@ -135,7 +152,8 @@ export const demoEpics: EpicRow[] = [
   }),
   epic({
     key: "RD-120",
-    summary: "Side bet antenna layout",
+    summary: "P221 - Side bet antenna layout",
+    priority: "P6",
     workspaceKey: "RD",
     workspaceName: "R&D",
     status: "In Review",

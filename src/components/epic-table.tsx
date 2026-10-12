@@ -155,7 +155,7 @@ export function EpicTable(props: Props) {
                 )}
                 <h2 className="leading-snug font-medium">{row.summary}</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {row.workspaceName} · {row.status}
+                  {row.priority || "No priority"} · {row.workspaceName} · {row.status}
                 </p>
               </div>
             </div>
@@ -201,6 +201,7 @@ export function EpicTable(props: Props) {
               </th>
               <th className="w-[240px] border-b border-r px-3 py-2 font-medium">Epic</th>
               <th className="w-[150px] border-b border-r px-3 py-2 font-medium">Workspace</th>
+              <th className="w-[88px] border-b border-r px-3 py-2 font-medium">Priority</th>
               <th className="w-[120px] border-b border-r px-3 py-2 font-medium">Status</th>
               <th className="w-[260px] border-b border-r px-3 py-2 font-medium">Customer notes</th>
               <th className="w-[280px] border-b border-r px-3 py-2 font-medium">Description</th>
@@ -246,6 +247,9 @@ export function EpicTable(props: Props) {
                     {row.error ? <p className="mt-2 text-xs text-destructive">{row.error}</p> : null}
                   </td>
                   <td className="border-r border-b px-3 py-3 text-muted-foreground">{row.workspaceName}</td>
+                  <td className="border-r border-b px-3 py-3 font-mono text-xs font-medium">
+                    {row.priority || "—"}
+                  </td>
                   <td className="border-r border-b px-3 py-3">
                     <StatusBadge name={row.status} category={row.statusCategory} />
                   </td>

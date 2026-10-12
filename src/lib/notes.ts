@@ -143,6 +143,33 @@ export function workspaceKind(name: string): WorkspaceKind {
   return null;
 }
 
+export function leadingProjectCode(text: string): number | null {
+  const line = text.replace(/^\uFEFF/, "").trimStart().split("\n", 1)[0] ?? "";
+  const match = line.match(/^P(\d+)\b/i);
+  return match ? Number(match[1]) : null;
+}
+
+export function epicProjectCode(summary: string, descriptionText: string): number | null {
+  return leadingProjectCode(descriptionText) ?? leadingProjectCode(summary);
+}
+
+export function priorityRank(name: string): number | null {
+  const match = name.trim().match(/^P(\d+)\b/i);
+  return match ? Number(match[1]) : null;
+}
+
+export function compareByPriority<
+  T extends { key: string; summary: string; descriptionText: string; priority: string },
+>(a: T, b: T) {
+  const rankA = priorityRank(a.priority) ?? Number.POSITIVE_INFINITY;
+  const rankB = priorityRank(b.priority) ?? Number.POSITIVE_INFINITY;
+  if (rankA !== rankB) return rankA - rankB;
+  const codeA = epicProjectCode(a.summary, a.descriptionText) ?? Number.POSITIVE_INFINITY;
+  const codeB = epicProjectCode(b.summary, b.descriptionText) ?? Number.POSITIVE_INFINITY;
+  if (codeA !== codeB) return codeA - codeB;
+  return a.key.localeCompare(b.key);
+}
+
 export function isDirty(row: Pick<EpicRow, "transferred" | "newCustomerNotes">) {
   return row.transferred || row.newCustomerNotes.trim().length > 0;
 }

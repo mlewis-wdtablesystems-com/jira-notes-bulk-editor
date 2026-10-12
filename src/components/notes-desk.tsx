@@ -10,7 +10,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EpicTable } from "@/components/epic-table";
 import { demoEpics } from "@/lib/demo-epics";
-import { DEFAULT_FIELD_NAME, DEFAULT_SITE, isDirty, moveNotes, needsReplaceConfirm, undoMove } from "@/lib/notes";
+import {
+  DEFAULT_FIELD_NAME,
+  DEFAULT_SITE,
+  compareByPriority,
+  epicProjectCode,
+  isDirty,
+  moveNotes,
+  needsReplaceConfirm,
+  undoMove,
+} from "@/lib/notes";
 import type { ApplyResult, ApplyUpdate, ConnectionInfo, EpicRow, FieldOption, ProjectOption } from "@/lib/types";
 
 type Phase = "checking" | "connect" | "desk";
@@ -143,28 +152,44 @@ export function NotesDesk() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const projectEpics = useMemo(
+    () => rows.filter((row) => epicProjectCode(row.summary, row.descriptionText) != null),
+    [rows],
+  );
+
   const workspaces = useMemo(() => {
     const map = new Map<string, string>();
-    for (const row of rows) map.set(row.workspaceKey, row.workspaceName);
+    for (const row of projectEpics) map.set(row.workspaceKey, row.workspaceName);
     return [...map.entries()];
-  }, [rows]);
+  }, [projectEpics]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return rows.filter((row) => {
-      if (workspace !== "all" && row.workspaceKey !== workspace) return false;
-      if (onlyNotes && !row.customerNotes.trim() && !row.transferred) return false;
-      if (onlyUnsaved && !isDirty(row)) return false;
-      if (!needle) return true;
-      return [row.key, row.summary, row.workspaceName, row.status, row.customerNotes, row.newCustomerNotes, row.descriptionText]
-        .join("\n")
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [onlyNotes, onlyUnsaved, query, rows, workspace]);
+    return projectEpics
+      .filter((row) => {
+        if (workspace !== "all" && row.workspaceKey !== workspace) return false;
+        if (onlyNotes && !row.customerNotes.trim() && !row.transferred) return false;
+        if (onlyUnsaved && !isDirty(row)) return false;
+        if (!needle) return true;
+        return [
+          row.key,
+          row.summary,
+          row.workspaceName,
+          row.status,
+          row.priority,
+          row.customerNotes,
+          row.newCustomerNotes,
+          row.descriptionText,
+        ]
+          .join("\n")
+          .toLowerCase()
+          .includes(needle);
+      })
+      .sort(compareByPriority);
+  }, [onlyNotes, onlyUnsaved, projectEpics, query, workspace]);
 
-  const dirtyCount = rows.filter(isDirty).length;
-  const notedCount = rows.filter((row) => row.customerNotes.trim() || row.transferred).length;
+  const dirtyCount = projectEpics.filter(isDirty).length;
+  const notedCount = projectEpics.filter((row) => row.customerNotes.trim() || row.transferred).length;
   const matchedFields = connection?.fields.filter((field) => field.matched) ?? [];
 
   async function loadLive(projectKeys: string[], fieldIds: string[], info = connection) {
@@ -426,8 +451,8 @@ export function NotesDesk() {
             <p className="text-xs font-medium tracking-[0.16em] text-primary uppercase">Customer notes</p>
             <h1 className="text-xl font-semibold tracking-tight">Hardware Engineering and R&amp;D epics</h1>
             <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              Move a note to the top of the description, type the next one, then save. Enter jumps to the next epic.
-              Shift+Enter adds a line.
+              Only epics whose title or description starts with a project number, such as P300. Sorted by priority,
+              P1 first and P10 last. Enter jumps to the next note. Shift+Enter adds a line.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -504,7 +529,7 @@ export function NotesDesk() {
         <p className="mt-2 text-xs text-muted-foreground">
           {loading
             ? "Loading epics…"
-            : `${rows.length} epics · ${notedCount} with customer notes · ${dirtyCount} unsaved · showing ${visible.length}`}
+            : `${projectEpics.length} project epics · ${notedCount} with customer notes · ${dirtyCount} unsaved · showing ${visible.length}`}
         </p>
         {source === "sample" ? (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
@@ -526,8 +551,8 @@ export function NotesDesk() {
             <h2 className="text-lg font-medium">No epics in this view</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {rows.length === 0
-                ? "Choose the Hardware Engineering and R&D workspaces, and the field that stores Customer Notes."
-                : "Nothing matches the current filter."}
+                ? "Choose the Hardware and R&D workspaces. The sheet keeps epics whose title starts with a project number."
+                : "Nothing in this view starts with a project number, or the filter hid the rest."}
             </p>
             {source === "live" && rows.length === 0 ? (
               <Button type="button" className="mt-4" onClick={() => setPickerOpen(true)}>

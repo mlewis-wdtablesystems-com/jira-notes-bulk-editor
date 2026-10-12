@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  compareByPriority,
+  epicProjectCode,
   fieldNameMatches,
   isDirty,
   needsReplaceConfirm,
   prependNote,
+  priorityRank,
   richToPlain,
   workspaceKind,
 } from "./notes.ts";
@@ -109,6 +112,26 @@ describe("workspace and field matching", () => {
     assert.equal(fieldNameMatches("Customer Notes", "Customer Notes"), true);
     assert.equal(fieldNameMatches("Customer Note", "Customer Notes"), true);
     assert.equal(fieldNameMatches("Acceptance notes", "Customer Notes"), false);
+  });
+});
+
+describe("project code and priority order", () => {
+  it("reads a leading project number from the title or description", () => {
+    assert.equal(epicProjectCode("P300 - Lighted layout", "Oct-26: waiting"), 300);
+    assert.equal(epicProjectCode("Perfect Pay Roulette", "P12 starts the description"), 12);
+    assert.equal(epicProjectCode("TableTap", "This epic has no project number"), null);
+  });
+
+  it("orders P1 before P10", () => {
+    assert.equal(priorityRank("P1"), 1);
+    assert.equal(priorityRank("P10"), 10);
+    assert.equal(priorityRank("P1 - Critical"), 1);
+    const rows = [
+      { key: "HW-2", summary: "P300 - Later", descriptionText: "", priority: "P10" },
+      { key: "HW-1", summary: "P10 - First", descriptionText: "", priority: "P1" },
+      { key: "RD-3", summary: "P2 - Middle", descriptionText: "", priority: "P2" },
+    ].sort(compareByPriority);
+    assert.deepEqual(rows.map((row) => row.priority), ["P1", "P2", "P10"]);
   });
 });
 

@@ -12,35 +12,51 @@ For each epic you can:
 
 If the description already starts with that note, the move does not duplicate it. Saving a new note without moving asks before it overwrites the current one.
 
-## Run
+## What colleagues need
+
+GitHub holds the source. It does not run the app, and it must not hold the Jira token. `.env.local` is gitignored.
+
+One person runs the server with the token. Everyone else opens that person's URL and, if set, types the team access code. Jira records every save under the Atlassian account in `.env.local`. Two people can edit the same epic; the last save wins.
+
+Requires Node.js 20 or newer.
+
+### Host (one person)
 
 ```bash
+git clone <repository-url>
+cd <repository-directory>
 npm install
-npm run dev
+cp .env.example .env.local
 ```
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
+Fill in `.env.local`:
+
+```bash
+JIRA_SITE=https://wdtablesystems.atlassian.net
+JIRA_EMAIL=you@wdtablesystems.com
+JIRA_API_TOKEN=your-atlassian-api-token
+APP_ACCESS_CODE=a-team-password
+```
+
+Create the API token at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens). Send colleagues the page URL and `APP_ACCESS_CODE`. Do not send them `JIRA_API_TOKEN`.
+
+```bash
+npm start
+```
+
+The server listens on `0.0.0.0:43123`. Colleagues on the same network open `http://<this-computer>:43123`. Allow inbound connections on port 43123. For local development, `npm run dev` uses the same port.
+
+Leave `APP_ACCESS_CODE` blank only when you are the only person who can reach the machine.
+
+### Everyone else
+
+Open the URL the host sent and enter the access code. You do not clone the repo or create a Jira token.
+
+If you want your own copy instead of the shared server, clone the repo, run the host steps above, and put a token in your own `.env.local`. Saves are then recorded as that Atlassian account.
+
+## Checks
 
 `npm test` checks the note-move logic. `npm run lint` runs ESLint.
-
-## Connect to Jira
-
-This Cloud Agent cannot attach the company Jira MCP server after the run has started. Cloud Agents only see MCP servers that were added and signed in before the run, from the MCP menu on [cursor.com/agents](https://cursor.com/agents) or from Team MCP settings. The official server URL is `https://mcp.atlassian.com/v2/mcp` (also listed in `.cursor/mcp.json` for the local editor).
-
-Until that server is on a new run, this app uses the Jira REST API. If `.env.local` contains `JIRA_EMAIL` and `JIRA_API_TOKEN`, the sheet signs in with those on startup. That file is gitignored. Do not put the token in source.
-
-## Share one token with the team
-
-Colleagues do not each create a Jira token. The server holds one token and every browser uses it. Jira records every save under that Atlassian account.
-
-This preview on `127.0.0.1` is only reachable on the machine running the app. To let other people open it:
-
-1. Run the app on a computer the team can reach. `npm start` listens on `0.0.0.0:43123`.
-2. Put the same `JIRA_SITE`, `JIRA_EMAIL`, and `JIRA_API_TOKEN` in that machine's `.env.local` or host environment. Do not commit the token, and do not send it in chat.
-3. Set `APP_ACCESS_CODE` to a team password before the URL is shared. Colleagues enter that code. They never see the Jira token.
-4. Tell them the page URL and the access code. The header shows which account Jira will record.
-
-Two people can edit the same epic at once. The last save wins.
 
 The sheet loads the Hardware (or Hardware Engineering) and Research and Development (or R&D) spaces, and a field named Customer Notes. If the names differ, pick the spaces and the field in **Workspaces**.
 

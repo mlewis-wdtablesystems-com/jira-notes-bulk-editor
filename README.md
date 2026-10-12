@@ -2,7 +2,7 @@
 
 A spreadsheet for Walker Digital Table Systems epics in the Hardware Engineering and R&D workspaces on [wdtablesystems.atlassian.net](https://wdtablesystems.atlassian.net).
 
-The sheet lists epics whose title or description starts with a project number such as P300, and sorts them by Jira priority from P1 to P10.
+The sheet lists epics whose title or description starts with a project number such as P300, leaves out Released and Done, and sorts the rest by Jira priority from P1 to P10.
 
 For each epic you can:
 

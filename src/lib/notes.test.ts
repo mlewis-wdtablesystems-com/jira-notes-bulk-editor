@@ -4,6 +4,7 @@ import {
   compareByPriority,
   epicProjectCode,
   fieldNameMatches,
+  isClosedStatus,
   isDirty,
   needsReplaceConfirm,
   prependNote,
@@ -120,6 +121,14 @@ describe("project code and priority order", () => {
     assert.equal(epicProjectCode("P300 - Lighted layout", "Oct-26: waiting"), 300);
     assert.equal(epicProjectCode("Perfect Pay Roulette", "P12 starts the description"), 12);
     assert.equal(epicProjectCode("TableTap", "This epic has no project number"), null);
+  });
+
+  it("drops Released and Done, and keeps Releasing", () => {
+    assert.equal(isClosedStatus("Released"), true);
+    assert.equal(isClosedStatus("Done"), true);
+    assert.equal(isClosedStatus(" done "), true);
+    assert.equal(isClosedStatus("Releasing"), false);
+    assert.equal(isClosedStatus("UAT"), false);
   });
 
   it("orders P1 before P10", () => {

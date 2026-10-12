@@ -15,6 +15,7 @@ import {
   DEFAULT_SITE,
   compareByPriority,
   epicProjectCode,
+  isClosedStatus,
   isDirty,
   moveNotes,
   needsReplaceConfirm,
@@ -162,7 +163,10 @@ export function NotesDesk() {
   }, []);
 
   const projectEpics = useMemo(
-    () => rows.filter((row) => epicProjectCode(row.summary, row.descriptionText) != null),
+    () =>
+      rows.filter(
+        (row) => epicProjectCode(row.summary, row.descriptionText) != null && !isClosedStatus(row.status),
+      ),
     [rows],
   );
 
@@ -525,8 +529,9 @@ export function NotesDesk() {
             <p className="text-xs font-medium tracking-[0.16em] text-primary uppercase">Customer notes</p>
             <h1 className="text-xl font-semibold tracking-tight">Hardware Engineering and R&amp;D epics</h1>
             <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-              Only epics whose title or description starts with a project number, such as P300. Sorted by priority,
-              P1 first and P10 last. Enter jumps to the next note. Shift+Enter adds a line.
+              Only epics whose title or description starts with a project number, such as P300. Released and Done
+              are omitted. Sorted by priority, P1 first and P10 last. Enter jumps to the next note. Shift+Enter
+              adds a line.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

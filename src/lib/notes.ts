@@ -153,6 +153,11 @@ export function epicProjectCode(summary: string, descriptionText: string): numbe
   return leadingProjectCode(descriptionText) ?? leadingProjectCode(summary);
 }
 
+export function isClosedStatus(status: string) {
+  const name = status.trim().toLowerCase();
+  return name === "released" || name === "done";
+}
+
 export function priorityRank(name: string): number | null {
   const match = name.trim().match(/^P(\d+)\b/i);
   return match ? Number(match[1]) : null;

@@ -96,8 +96,12 @@ describe("prependNote", () => {
 describe("workspace and field matching", () => {
   it("recognizes the two engineering workspaces", () => {
     assert.equal(workspaceKind("Hardware Engineering"), "hardware");
+    assert.equal(workspaceKind("Hardware"), "hardware");
     assert.equal(workspaceKind("R&D"), "rnd");
     assert.equal(workspaceKind("Research & Development"), "rnd");
+    assert.equal(workspaceKind("Research and Development"), "rnd");
+    assert.equal(workspaceKind("Hardware Engineering India Team"), null);
+    assert.equal(workspaceKind("Embedded Projects R&D"), null);
     assert.equal(workspaceKind("Platform"), null);
   });
 

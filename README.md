@@ -25,12 +25,12 @@ Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
 This Cloud Agent cannot attach the company Jira MCP server after the run has started. Cloud Agents only see MCP servers that were added and signed in before the run, from the MCP menu on [cursor.com/agents](https://cursor.com/agents) or from Team MCP settings. The official server URL is `https://mcp.atlassian.com/v2/mcp` (also listed in `.cursor/mcp.json` for the local editor).
 
-Until that server is on a new run, this app uses the Jira REST API:
+Until that server is on a new run, this app uses the Jira REST API. If `.env.local` contains `JIRA_EMAIL` and `JIRA_API_TOKEN`, the sheet signs in with those on startup. That file is gitignored. Do not put the token in source.
 
 1. Create an API token at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens).
 2. Connect with your Atlassian email and that token.
 3. The token is kept for this browser session in a gitignored `.data/sessions.json` file. It is not committed.
 
-The sheet looks for spaces named Hardware Engineering and R&D, and for a field named Customer Notes (including a project-scoped copy on a team-managed space). If the names differ, pick the spaces and the field in **Workspaces**.
+The sheet loads the Hardware (or Hardware Engineering) and Research and Development (or R&D) spaces, and a field named Customer Notes. If the names differ, pick the spaces and the field in **Workspaces**.
 
 **Review sample epics** loads a local sheet so the move-and-replace flow can be tried before connecting. Sample saves are not written to Jira.

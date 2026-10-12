@@ -2,15 +2,50 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { JiraError, loadAccount } from "@/lib/jira";
 import { DEFAULT_FIELD_NAME } from "@/lib/notes";
-import { deleteSession, readSession, sessionCookieName } from "@/lib/session";
+import { serverCredentials } from "@/lib/server-credentials";
+import { createSession, deleteSession, readSession, sessionCookieName } from "@/lib/session";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const fieldName = url.searchParams.get("fieldName")?.trim() || DEFAULT_FIELD_NAME;
   const jar = await cookies();
-  const session = await readSession(jar.get(sessionCookieName())?.value);
+  let session = await readSession(jar.get(sessionCookieName())?.value);
   if (!session) {
-    return NextResponse.json({ connected: false });
+    const credentials = serverCredentials();
+    if (!credentials) return NextResponse.json({ connected: false });
+    try {
+      const account = await loadAccount(credentials, fieldName);
+      session = await createSession({
+        site: credentials.site,
+        email: credentials.email,
+        token: credentials.token,
+        displayName: account.displayName,
+        fields: account.fields,
+      });
+      const response = NextResponse.json({
+        connected: true,
+        displayName: account.displayName,
+        email: account.email,
+        site: account.site,
+        projects: account.projects,
+        fields: account.fields,
+      });
+      response.cookies.set(sessionCookieName(), session.id, {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 12,
+      });
+      return response;
+    } catch (error) {
+      const message =
+        error instanceof JiraError
+          ? error.status === 401 || error.status === 403
+            ? "Jira rejected the server API token."
+            : error.message
+          : "Could not reach Jira with the server API token.";
+      return NextResponse.json({ connected: false, error: message });
+    }
   }
 
   try {

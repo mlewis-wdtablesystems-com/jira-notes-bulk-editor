@@ -135,11 +135,9 @@ export function fieldNameMatches(fieldName: string, requested: string) {
 }
 
 export function workspaceKind(name: string): WorkspaceKind {
-  if (/hardware\s+engineering/i.test(name)) return "hardware";
-  if (
-    /research\s+(and|&)\s+development/i.test(name) ||
-    /(^|[^a-z0-9])r\s*&\s*d([^a-z0-9]|$)/i.test(name)
-  ) {
+  const trimmed = name.trim();
+  if (/^hardware(\s+engineering)?$/i.test(trimmed)) return "hardware";
+  if (/^r\s*&\s*d$/i.test(trimmed) || /^research\s+(and|&)\s+development$/i.test(trimmed)) {
     return "rnd";
   }
   return null;

@@ -50,21 +50,21 @@ Leave `APP_ACCESS_CODE` blank only when you are the only person who can reach th
 
 ### Windows shortcut
 
-On Windows, run this once in PowerShell from the cloned folder. It adds a Start menu shortcut named Customer notes and binds it to Ctrl+Shift+Q, the same kind of shortcut key used for ee-script-launcher.
+Ctrl+Shift+A stays on Electronics Engineering Assistant. Customer notes uses Ctrl+Shift+Q.
+
+The first shortcut was only a Start menu link, and Windows never fired Ctrl+Shift+Q from it. Run the installer again in Windows PowerShell from the cloned folder:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\install-shortcut.ps1
 ```
 
-Press Ctrl+Shift+Q. The first press starts the dev server in a minimized window and opens the sheet. Later presses only open the sheet while that server is still running. Fill in `.env.local` before the first launch.
+That removes the old Start menu shortcut, puts Customer notes on the desktop, and listens for Ctrl+Shift+Q at sign-in. Press Ctrl+Shift+Q. A notification says it is opening. The first press starts the server. Later presses only open the sheet. Fill in `.env.local` before the first launch.
 
-Windows keeps one shortcut on a given key. If ee-script-launcher already uses Ctrl+Shift+Q, install this one with another combination:
+If another program already owns Ctrl+Shift+Q, the installer says so. Leave Ctrl+Shift+A alone and pick a free key:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\install-shortcut.ps1 -Hotkey CTRL+SHIFT+N
 ```
-
-If the key does nothing after install, sign out of Windows and back in so the shortcut key is registered.
 
 ### Everyone else
 

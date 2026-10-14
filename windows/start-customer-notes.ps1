@@ -11,6 +11,22 @@ $lock = Join-Path $data "launcher.lock"
 
 New-Item -ItemType Directory -Force -Path $data | Out-Null
 
+function Add-NodeToPath {
+  $candidates = @(
+    (Join-Path $env:ProgramFiles "nodejs"),
+    (Join-Path ${env:ProgramFiles(x86)} "nodejs"),
+    (Join-Path $env:LOCALAPPDATA "Programs\nodejs")
+  )
+  foreach ($dir in $candidates) {
+    if ($dir -and (Test-Path (Join-Path $dir "npm.cmd"))) {
+      $env:Path = "$dir;$env:Path"
+      return
+    }
+  }
+}
+
+Add-NodeToPath
+
 function Write-Log([string]$Message) {
   $line = "{0} {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
   Add-Content -Path $log -Value $line
@@ -41,6 +57,26 @@ function Test-Listening {
 function Open-Desk {
   Start-Process $url
 }
+
+function Show-Opening {
+  try {
+    Add-Type -AssemblyName System.Drawing
+    Add-Type -AssemblyName System.Windows.Forms
+    $icon = New-Object System.Windows.Forms.NotifyIcon
+    $icon.Icon = [System.Drawing.SystemIcons]::Information
+    $icon.Visible = $true
+    $icon.BalloonTipTitle = "Customer notes"
+    $icon.BalloonTipText = "Opening the sheet."
+    $icon.ShowBalloonTip(2500)
+    Start-Sleep -Milliseconds 400
+    $icon.Dispose()
+  } catch {
+    Write-Log "notice failed: $($_.Exception.Message)"
+  }
+}
+
+Write-Log "launched"
+Show-Opening
 
 if (Test-Listening) {
   Open-Desk

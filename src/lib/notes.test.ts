@@ -123,10 +123,14 @@ describe("project code and priority order", () => {
     assert.equal(epicProjectCode("TableTap", "This epic has no project number"), null);
   });
 
-  it("drops Released and Done, and keeps Releasing", () => {
+  it("drops Released, Done, Canceled, and On Hold, and keeps Releasing", () => {
     assert.equal(isClosedStatus("Released"), true);
     assert.equal(isClosedStatus("Done"), true);
     assert.equal(isClosedStatus(" done "), true);
+    assert.equal(isClosedStatus("Canceled"), true);
+    assert.equal(isClosedStatus("Cancelled"), true);
+    assert.equal(isClosedStatus("On Hold"), true);
+    assert.equal(isClosedStatus(" on hold "), true);
     assert.equal(isClosedStatus("Releasing"), false);
     assert.equal(isClosedStatus("UAT"), false);
   });

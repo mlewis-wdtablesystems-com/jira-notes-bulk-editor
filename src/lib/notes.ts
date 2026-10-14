@@ -154,8 +154,14 @@ export function epicProjectCode(summary: string, descriptionText: string): numbe
 }
 
 export function isClosedStatus(status: string) {
-  const name = status.trim().toLowerCase();
-  return name === "released" || name === "done";
+  const name = status.trim().toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ");
+  return (
+    name === "released" ||
+    name === "done" ||
+    name === "canceled" ||
+    name === "cancelled" ||
+    name === "on hold"
+  );
 }
 
 export function priorityRank(name: string): number | null {

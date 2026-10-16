@@ -6,6 +6,16 @@ import { serverCredentials } from "@/lib/server-credentials";
 import { createSession, deleteSession, readSession, sessionCookieName } from "@/lib/session";
 import { rejectIfLocked } from "@/lib/require-access";
 
+function formDefaults() {
+  const credentials = serverCredentials();
+  if (!credentials) return {};
+  return {
+    formEmail: credentials.email,
+    formToken: credentials.token,
+    formSite: credentials.site,
+  };
+}
+
 export async function GET(request: Request) {
   const locked = await rejectIfLocked();
   if (locked) return locked;
@@ -15,7 +25,7 @@ export async function GET(request: Request) {
   let session = await readSession(jar.get(sessionCookieName())?.value);
   if (!session) {
     const credentials = serverCredentials();
-    if (!credentials) return NextResponse.json({ connected: false });
+    if (!credentials) return NextResponse.json({ connected: false, ...formDefaults() });
     try {
       const account = await loadAccount(credentials, fieldName);
       session = await createSession({
@@ -32,6 +42,7 @@ export async function GET(request: Request) {
         site: account.site,
         projects: account.projects,
         fields: account.fields,
+        ...formDefaults(),
       });
       response.cookies.set(sessionCookieName(), session.id, {
         httpOnly: true,
@@ -47,7 +58,7 @@ export async function GET(request: Request) {
             ? "Jira rejected the server API token."
             : error.message
           : "Could not reach Jira with the server API token.";
-      return NextResponse.json({ connected: false, error: message });
+      return NextResponse.json({ connected: false, error: message, ...formDefaults() });
     }
   }
 
@@ -65,11 +76,18 @@ export async function GET(request: Request) {
       site: account.site,
       projects: account.projects,
       fields: account.fields,
+      ...formDefaults(),
     });
   } catch (error) {
     const message =
       error instanceof JiraError ? error.message : "The saved Jira session could not be refreshed.";
-    return NextResponse.json({ connected: true, stale: true, error: message, site: session.site });
+    return NextResponse.json({
+      connected: true,
+      stale: true,
+      error: message,
+      site: session.site,
+      ...formDefaults(),
+    });
   }
 }
 
@@ -79,7 +97,7 @@ export async function DELETE() {
   const jar = await cookies();
   const id = jar.get(sessionCookieName())?.value;
   await deleteSession(id);
-  const response = NextResponse.json({ connected: false });
+  const response = NextResponse.json({ connected: false, ...formDefaults() });
   response.cookies.set(sessionCookieName(), "", { httpOnly: true, path: "/", maxAge: 0 });
   return response;
 }

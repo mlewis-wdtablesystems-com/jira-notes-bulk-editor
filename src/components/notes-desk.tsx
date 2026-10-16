@@ -134,8 +134,13 @@ export function NotesDesk() {
           return;
         }
         const response = await fetch("/api/jira/session");
-        const data = await readJson<ConnectionInfo & { connected?: boolean; stale?: boolean }>(response);
+        const data = await readJson<
+          ConnectionInfo & { connected?: boolean; stale?: boolean; formEmail?: string; formToken?: string; formSite?: string }
+        >(response);
         if (cancelled) return;
+        if (data.formEmail) setEmail(data.formEmail);
+        if (data.formToken) setToken(data.formToken);
+        if (data.formSite) setSite(data.formSite);
         if (data.connected && data.projects && data.fields) {
           setConnection(data);
           const suggested = data.projects.filter((project) => project.suggested).map((project) => project.key);

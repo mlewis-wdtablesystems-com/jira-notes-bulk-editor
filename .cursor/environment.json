@@ -1,5 +1,5 @@
 {
   "name": "Customer notes",
   "install": "npm ci",
-  "start": "bash .cursor/start.sh"
+  "start": "if [ -f /workspace/.cursor/start.sh ]; then exec bash /workspace/.cursor/start.sh; fi\nif [ -f /agent/repos/jira-notes-bulk-editor/.cursor/start.sh ]; then exec bash /agent/repos/jira-notes-bulk-editor/.cursor/start.sh; fi\necho \"Customer notes start script was not found\" >&2\nexit 1"
 }

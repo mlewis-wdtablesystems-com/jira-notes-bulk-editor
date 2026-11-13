@@ -2,6 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ ! -e node_modules/next ]]; then
+  candidate=/agent/repos/jira-notes-bulk-editor/node_modules
+  if [[ -d "$candidate/next" && ! -e node_modules ]]; then
+    ln -s "$candidate" node_modules
+    echo "Using dependencies installed at $candidate"
+  else
+    echo "node_modules/next is missing. The environment install did not leave dependencies." >&2
+    exit 1
+  fi
+fi
+
 if python3 - <<'PY'
 import socket
 for family, addr in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):

@@ -22,6 +22,28 @@ export function isAdfDoc(value: unknown): value is AdfDoc {
   );
 }
 
+export function resolveNotesFormat(
+  raw: unknown,
+  fieldFormat: "plain" | "adf" | null | undefined,
+): "plain" | "adf" {
+  if (raw && typeof raw === "object") return "adf";
+  if (typeof raw === "string" && raw.trim().length > 0) return "plain";
+  return fieldFormat === "adf" ? "adf" : "plain";
+}
+
+export function notesFieldValue(text: string, format: "plain" | "adf"): string | AdfDoc {
+  const trimmed = text.trim();
+  if (format === "plain") return trimmed;
+  const content = trimmed
+    ? trimmed.split("\n").map((line) =>
+        line
+          ? { type: "paragraph", content: [{ type: "text", text: line }] }
+          : { type: "paragraph" },
+      )
+    : [{ type: "paragraph" }];
+  return { type: "doc", version: 1, content };
+}
+
 export function richToPlain(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string") return value;

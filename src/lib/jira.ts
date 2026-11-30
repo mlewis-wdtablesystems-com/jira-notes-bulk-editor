@@ -2,6 +2,8 @@ import {
   assertIssueKey,
   assertProjectKey,
   fieldNameMatches,
+  notesFieldValue,
+  resolveNotesFormat,
   richToPlain,
   workspaceKind,
 } from "@/lib/notes";
@@ -90,10 +92,10 @@ async function jiraFetch(auth: JiraAuth, path: string, init?: RequestInit) {
 function fieldFormat(schema: JiraField["schema"]): "plain" | "adf" {
   const custom = schema?.custom ?? "";
   const type = schema?.type ?? "";
+  if (custom.includes("textarea")) return "adf";
   if (
     type === "string" ||
     type === "number" ||
-    custom.includes("textarea") ||
     custom.includes("textfield") ||
     custom.includes(":text")
   ) {
@@ -243,8 +245,7 @@ export async function loadEpics(
       const notes = richToPlain(raw);
       const description = issue.fields.description ?? null;
       const descriptionText = richToPlain(description);
-      const notesFormat =
-        raw && typeof raw === "object" ? "adf" : (field?.format ?? "plain");
+      const notesFormat = resolveNotesFormat(raw, field?.format);
       return {
         id: issue.id,
         key: issue.key,
@@ -288,22 +289,7 @@ export async function applyUpdates(
         const fields: Record<string, unknown> = {};
         if (update.includeDescription) fields.description = update.description;
         if (update.includeNotes) {
-          const text = update.customerNotes.trim();
-          if (!text) {
-            fields[update.fieldId] = null;
-          } else if (update.notesFormat === "adf") {
-            fields[update.fieldId] = {
-              type: "doc",
-              version: 1,
-              content: text.split("\n").map((line) =>
-                line
-                  ? { type: "paragraph", content: [{ type: "text", text: line }] }
-                  : { type: "paragraph" },
-              ),
-            };
-          } else {
-            fields[update.fieldId] = text;
-          }
+          fields[update.fieldId] = notesFieldValue(update.customerNotes, update.notesFormat);
         }
         if (Object.keys(fields).length === 0) {
           results[index] = { key: update.key, ok: true };

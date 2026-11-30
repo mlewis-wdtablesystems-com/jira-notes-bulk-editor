@@ -7,8 +7,10 @@ import {
   isClosedStatus,
   isDirty,
   needsReplaceConfirm,
+  notesFieldValue,
   prependNote,
   priorityRank,
+  resolveNotesFormat,
   richToPlain,
   workspaceKind,
 } from "./notes.ts";
@@ -145,6 +147,26 @@ describe("project code and priority order", () => {
       { key: "RD-3", summary: "P2 - Middle", descriptionText: "", priority: "P2" },
     ].sort(compareByPriority);
     assert.deepEqual(rows.map((row) => row.priority), ["P1", "P2", "P10"]);
+  });
+});
+
+describe("notes field value", () => {
+  it("keeps an empty Customer Notes field in document form", () => {
+    assert.equal(resolveNotesFormat(null, "adf"), "adf");
+    assert.equal(resolveNotesFormat("", "adf"), "adf");
+    assert.equal(resolveNotesFormat({ type: "doc", version: 1, content: [] }, "plain"), "adf");
+    assert.equal(resolveNotesFormat("Already plain", "adf"), "plain");
+    assert.deepEqual(notesFieldValue("", "adf"), {
+      type: "doc",
+      version: 1,
+      content: [{ type: "paragraph" }],
+    });
+    assert.deepEqual(notesFieldValue("Next visit", "adf"), {
+      type: "doc",
+      version: 1,
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Next visit" }] }],
+    });
+    assert.equal(notesFieldValue("  ", "plain"), "");
   });
 });
 

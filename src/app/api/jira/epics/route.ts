@@ -5,7 +5,7 @@ import { readSession, sessionCookieName } from "@/lib/session";
 import { rejectIfLocked } from "@/lib/require-access";
 
 export async function POST(request: Request) {
-  const locked = await rejectIfLocked();
+  const locked = await rejectIfLocked(request);
   if (locked) return locked;
   const jar = await cookies();
   const session = await readSession(jar.get(sessionCookieName())?.value);

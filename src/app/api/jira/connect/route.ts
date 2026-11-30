@@ -5,7 +5,7 @@ import { createSession, sessionCookieName } from "@/lib/session";
 import { rejectIfLocked } from "@/lib/require-access";
 
 export async function POST(request: Request) {
-  const locked = await rejectIfLocked();
+  const locked = await rejectIfLocked(request);
   if (locked) return locked;
   let body: { site?: string; email?: string; token?: string; fieldName?: string };
   try {

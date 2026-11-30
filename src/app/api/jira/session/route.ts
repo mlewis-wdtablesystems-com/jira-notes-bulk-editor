@@ -11,13 +11,12 @@ function formDefaults() {
   if (!credentials) return {};
   return {
     formEmail: credentials.email,
-    formToken: credentials.token,
     formSite: credentials.site,
   };
 }
 
 export async function GET(request: Request) {
-  const locked = await rejectIfLocked();
+  const locked = await rejectIfLocked(request);
   if (locked) return locked;
   const url = new URL(request.url);
   const fieldName = url.searchParams.get("fieldName")?.trim() || DEFAULT_FIELD_NAME;
@@ -91,8 +90,8 @@ export async function GET(request: Request) {
   }
 }
 
-export async function DELETE() {
-  const locked = await rejectIfLocked();
+export async function DELETE(request: Request) {
+  const locked = await rejectIfLocked(request);
   if (locked) return locked;
   const jar = await cookies();
   const id = jar.get(sessionCookieName())?.value;

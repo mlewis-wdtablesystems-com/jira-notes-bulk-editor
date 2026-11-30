@@ -249,10 +249,10 @@ export function normalizeSite(input: string) {
   if (url.protocol !== "https:") {
     throw new Error("The Jira site URL has to start with https://");
   }
-  if (!/^[a-z0-9-]+\.atlassian\.net$/i.test(url.hostname)) {
+  if (url.hostname.toLowerCase() !== "wdtablesystems.atlassian.net") {
     throw new Error("Use the company Atlassian site, wdtablesystems.atlassian.net");
   }
-  return `https://${url.hostname.toLowerCase()}`;
+  return "https://wdtablesystems.atlassian.net";
 }
 
 export function assertProjectKey(key: string) {

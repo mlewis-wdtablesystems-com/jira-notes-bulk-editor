@@ -23,7 +23,7 @@ function isUpdate(value: unknown): value is ApplyUpdate {
 }
 
 export async function POST(request: Request) {
-  const locked = await rejectIfLocked();
+  const locked = await rejectIfLocked(request, { writes: true });
   if (locked) return locked;
   const jar = await cookies();
   const session = await readSession(jar.get(sessionCookieName())?.value);

@@ -50,17 +50,17 @@ Leave `APP_ACCESS_CODE` blank only when you are the only person who can reach th
 
 ### Windows shortcut
 
-Ctrl+Shift+A stays on Electronics Engineering Assistant. Customer notes uses Ctrl+Shift+Q.
+Ctrl+Shift+A stays on Electronics Engineering Assistant. Customer notes uses Ctrl+Shift+Q the same way: a Windows shortcut key that starts the app and opens it in the browser.
 
-The first shortcut was only a Start menu link, and Windows never fired Ctrl+Shift+Q from it. Run the installer again in Windows PowerShell from the cloned folder:
+Run the installer in Windows PowerShell from the cloned folder:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\install-shortcut.ps1
 ```
 
-That removes the old Start menu shortcut, puts Customer notes on the desktop, and listens for Ctrl+Shift+Q at sign-in. Press Ctrl+Shift+Q. A notification says it is opening. The first press starts the server. Later presses only open the sheet. Fill in `.env.local` before the first launch.
+That puts Customer notes on the desktop and in the Start menu, with the shortcut key set to Ctrl+Shift+Q. Explorer restarts once so Windows loads the key; open folder windows will close. Press Ctrl+Shift+Q. A notification says it is opening. The first press starts the server. Later presses only open the sheet. Fill in `.env.local` before the first launch.
 
-If another program already owns Ctrl+Shift+Q, the installer says so. Leave Ctrl+Shift+A alone and pick a free key:
+If another program already owns Ctrl+Shift+Q, pick a free key. Leave Ctrl+Shift+A alone:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\windows\install-shortcut.ps1 -Hotkey CTRL+SHIFT+N

@@ -90,6 +90,7 @@ public class CustomerNotesHotkeyForm : Form {
   protected override void OnHandleCreated(EventArgs e) {
     base.OnHandleCreated(e);
     Registered = RegisterHotKey(Handle, Id, mods | MOD_NOREPEAT, vk);
+    if (!Registered) Registered = RegisterHotKey(Handle, Id, mods, vk);
     try {
       File.WriteAllText(statusFile, Registered ? "ok" : "busy");
     } catch {

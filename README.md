@@ -23,8 +23,8 @@ Requires Node.js 20 or newer.
 ### Host (one person)
 
 ```bash
-git clone <repository-url>
-cd <repository-directory>
+git clone https://github.com/mlewis-wdtablesystems-com/jira-notes-bulk-editor.git
+cd jira-notes-bulk-editor
 npm install
 cp .env.example .env.local
 ```

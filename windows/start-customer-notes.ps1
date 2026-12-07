@@ -123,6 +123,42 @@ function Stop-StaleServer {
   Start-Sleep -Milliseconds 600
 }
 
+function Test-NextInstall {
+  $hook = Join-Path $repo "node_modules\next\dist\server\require-hook.js"
+  $shim = Join-Path $repo "node_modules\.bin\next.cmd"
+  return (Test-Path $hook) -and (Test-Path $shim) -and ((Get-Item $hook).Length -gt 0)
+}
+
+function Invoke-NpmInstall([string]$NodeExe) {
+  $npm = Join-Path (Split-Path $NodeExe -Parent) "npm.cmd"
+  if (-not (Test-Path $npm)) {
+    Show-Error "npm was not found next to $NodeExe."
+    exit 1
+  }
+  Show-Notice "Repairing Customer notes. The first repair can take a few minutes."
+  Write-Log "npm install"
+  $installLog = Join-Path $data "install.log"
+  $installCmd = Join-Path $data "npm-install.cmd"
+  @"
+@echo off
+cd /d "$repo"
+"$npm" install > "$installLog" 2>&1
+exit /b %ERRORLEVEL%
+"@ | Set-Content -Path $installCmd -Encoding ASCII
+  $installInfo = New-Object System.Diagnostics.ProcessStartInfo
+  $installInfo.FileName = Join-Path $env:SystemRoot "System32\cmd.exe"
+  $installInfo.Arguments = "/c `"$installCmd`""
+  $installInfo.WorkingDirectory = $repo
+  $installInfo.UseShellExecute = $false
+  $installInfo.CreateNoWindow = $true
+  $install = [System.Diagnostics.Process]::Start($installInfo)
+  $install.WaitForExit()
+  if ($install.ExitCode -ne 0) {
+    Show-Error "npm install failed. See $installLog"
+    exit 1
+  }
+}
+
 function Find-NodeExe {
   if ($nodeDir) {
     $candidate = Join-Path $nodeDir "node.exe"
@@ -167,31 +203,15 @@ try {
 
 try {
   if ($weStarted) {
-    if (-not (Test-Path (Join-Path $repo "node_modules\next"))) {
-      Write-Log "npm install"
-      $npm = Join-Path (Split-Path $node -Parent) "npm.cmd"
-      if (-not (Test-Path $npm)) {
-        Show-Error "npm was not found next to $node."
-        exit 1
+    if (-not (Test-NextInstall)) {
+      $nextDir = Join-Path $repo "node_modules\next"
+      if (Test-Path $nextDir) {
+        Write-Log "removing incomplete next install"
+        Remove-Item -LiteralPath $nextDir -Recurse -Force -ErrorAction SilentlyContinue
       }
-      $installLog = Join-Path $data "install.log"
-      $installCmd = Join-Path $data "npm-install.cmd"
-      @"
-@echo off
-cd /d "$repo"
-"$npm" install > "$installLog" 2>&1
-exit /b %ERRORLEVEL%
-"@ | Set-Content -Path $installCmd -Encoding ASCII
-      $installInfo = New-Object System.Diagnostics.ProcessStartInfo
-      $installInfo.FileName = Join-Path $env:SystemRoot "System32\cmd.exe"
-      $installInfo.Arguments = "/c `"$installCmd`""
-      $installInfo.WorkingDirectory = $repo
-      $installInfo.UseShellExecute = $false
-      $installInfo.CreateNoWindow = $true
-      $install = [System.Diagnostics.Process]::Start($installInfo)
-      $install.WaitForExit()
-      if ($install.ExitCode -ne 0) {
-        Show-Error "npm install failed. See $installLog"
+      Invoke-NpmInstall $node
+      if (-not (Test-NextInstall)) {
+        Show-Error "Next.js is still missing pieces after npm install. See $(Join-Path $data 'install.log')"
         exit 1
       }
     }
@@ -199,7 +219,7 @@ exit /b %ERRORLEVEL%
     Stop-StaleServer
 
     $runner = Join-Path $data "run-server.cmd"
-    $nextBin = Join-Path $repo "node_modules\next\dist\bin\next"
+    $nextCmd = Join-Path $repo "node_modules\.bin\next.cmd"
     # CI=1 stops Next from waiting on a keyboard prompt. --webpack avoids the
     # Turbopack file watcher, which stalls on OneDrive. The window stays hidden.
     @"
@@ -209,7 +229,7 @@ set CI=1
 set NEXT_TELEMETRY_DISABLED=1
 set WATCHPACK_POLLING=true
 echo ---- %DATE% %TIME% ---->> "$serverLog"
-"$node" "$nextBin" dev --webpack -H 127.0.0.1 -p $port >> "$serverLog" 2>&1
+call "$nextCmd" dev --webpack -H 127.0.0.1 -p $port >> "$serverLog" 2>&1
 "@ | Set-Content -Path $runner -Encoding ASCII
 
     Write-Log "next dev --webpack -H 127.0.0.1 -p $port"

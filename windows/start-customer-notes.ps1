@@ -130,14 +130,13 @@ function Find-NodeExe {
 }
 
 Write-Log "launched"
+Show-Notice "Starting Customer notes."
 
 if (Test-PageReady) {
   Show-Notice "Opening the sheet."
   Open-Desk
   exit 0
 }
-
-Show-Notice "Starting Customer notes."
 
 $node = Find-NodeExe
 if (-not $node) {

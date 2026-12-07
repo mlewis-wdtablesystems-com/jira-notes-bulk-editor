@@ -94,32 +94,25 @@ Stop-HotkeyHost
 
 # Windows only fires a shortcut key from the Desktop or the Start Menu folder
 # itself, not from a Programs subfolder. Electronics Engineering Assistant's
-# Ctrl+Shift+A shortcut works for that reason.
+# Ctrl+Shift+A shortcut works for that reason. A background listener must not
+# also register the same key: when that process stops, the key does nothing.
 $startMenuShortcut = Join-Path $startMenu "Customer notes.lnk"
 $desktopShortcut = Join-Path $desktop "Customer notes.lnk"
 $oldProgramsShortcut = Join-Path $programs "Customer notes.lnk"
-if (Test-Path $oldProgramsShortcut) {
-  Remove-Item $oldProgramsShortcut -Force
+$startupShortcut = Join-Path $startup "Customer notes hotkey.lnk"
+foreach ($stale in @($oldProgramsShortcut, $startupShortcut)) {
+  if (Test-Path $stale) {
+    Remove-Item $stale -Force
+  }
 }
 New-CustomerNotesShortcut $desktopShortcut $bat "" $wshHotkey
 New-CustomerNotesShortcut $startMenuShortcut $bat "" ""
-New-CustomerNotesShortcut (Join-Path $startup "Customer notes hotkey.lnk") $powershell "-NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$hotkeyScript`" -Hotkey $Hotkey" ""
 
 Restart-Explorer
-$status = Start-HotkeyHost
 
 Write-Host "Desktop shortcut: $desktopShortcut"
 Write-Host "Start menu shortcut: $startMenuShortcut"
 Write-Host "Shortcut key: $wshHotkey"
 Write-Host "Ctrl+Shift+A still belongs to Electronics Engineering Assistant."
-if ($status -eq "ok" -or $status -eq "busy") {
-  Write-Host "Press $wshHotkey to open Customer notes in the browser."
-  Write-Host "The first press starts the server. Later presses only open the sheet."
-  if ($status -eq "busy") {
-    Write-Host "Windows registered the shortcut key, the same way it does for Electronics Engineering Assistant."
-  }
-} else {
-  Write-Host "The shortcut files were created, but the key listener did not start. See $data\hotkey.log"
-  Write-Host "Sign out and back in, then press $wshHotkey."
-  exit 1
-}
+Write-Host "Press $wshHotkey to open Customer notes in the browser."
+Write-Host "The first press starts the server. Later presses only open the sheet."

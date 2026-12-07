@@ -12,9 +12,17 @@ For each epic you can:
 
 If the description already starts with that note, the move does not duplicate it. Saving a new note without moving asks before it overwrites the current one.
 
+## Working copy
+
+The copy that runs is the folder on the PC:
+
+`C:\Users\mlewis\OneDrive - Walker Digital\Documents\jira-notes-bulk-editor`
+
+Open that folder in Cursor to edit it. GitHub is the backup, at [mlewis-wdtablesystems-com/jira-notes-bulk-editor](https://github.com/mlewis-wdtablesystems-com/jira-notes-bulk-editor). Each finished change is committed and pushed there. `.env.local` stays on the PC and is not part of the backup.
+
 ## What colleagues need
 
-GitHub holds the source. It does not run the app, and it must not hold the Jira token. `.env.local` is gitignored.
+GitHub holds the backup. It does not run the app, and it must not hold the Jira token. `.env.local` is gitignored.
 
 One person runs the server with the token. Everyone else opens that person's URL and, if set, types the team access code. Jira records every save under the Atlassian account in `.env.local`. Two people can edit the same epic; the last save wins.
 

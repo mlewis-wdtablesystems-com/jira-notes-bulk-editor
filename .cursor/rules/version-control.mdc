@@ -1,0 +1,38 @@
+---
+description: Use git for all project changes; commit after each completed task with clear messages.
+alwaysApply: true
+---
+
+# Version control
+
+This workspace is a **git repository**. The folder open on this computer is the working copy. GitHub is the backup, the same way `ee-script-launcher` is backed up.
+
+## Repository
+
+- Working copy: the folder open in this workspace. On the PC that is `C:\Users\mlewis\OneDrive - Walker Digital\Documents\jira-notes-bulk-editor`.
+- Backup: `https://github.com/mlewis-wdtablesystems-com/jira-notes-bulk-editor.git` on branch `main`.
+- When that GitHub URL is `origin`, push with `git push origin main`.
+- Do not force-push `main`.
+
+## When to commit
+
+- After completing a discrete, working change (feature, fix, or refactor), create a **commit** and push it to the GitHub backup unless the user says not to.
+- Prefer **small, focused commits** over one large dump at the end of a long session.
+- Do **not** commit secrets (`.env`, `.env.local`, passwords, API keys), `node_modules/`, `.next/`, `.data/`, logs, or `agent-transcripts/`.
+
+## Commit messages
+
+Use imperative, present-tense summaries (50–72 characters for the subject), then an optional body:
+
+```
+Open the sheet only after Windows can serve the page
+
+Bind the shortcut server to 127.0.0.1 and wait for an HTTP response.
+```
+
+## Before committing
+
+1. `git status` and `git diff` to verify only intended files are included.
+2. Stage specific paths; avoid `git add -A` if unrelated untracked files are present.
+3. Run `git status` after the commit to confirm success.
+4. Push `main` to the GitHub backup.

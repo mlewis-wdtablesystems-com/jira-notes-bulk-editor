@@ -54,33 +54,37 @@ function Get-ServerLogTail {
 }
 
 function Test-PageReady {
+  # Talk to 127.0.0.1 directly. HttpWebRequest follows the corporate proxy and
+  # waits there while the local server is already up.
+  $client = New-Object System.Net.Sockets.TcpClient
   try {
-    $request = [System.Net.HttpWebRequest]::Create($url)
-    $request.Method = "GET"
-    $request.Timeout = 8000
-    $request.ReadWriteTimeout = 8000
-    $request.AllowAutoRedirect = $true
-    $request.UserAgent = "CustomerNotesLauncher"
-    $response = $request.GetResponse()
+    $wait = $client.BeginConnect("127.0.0.1", $port, $null, $null)
+    if (-not $wait.AsyncWaitHandle.WaitOne(1500)) {
+      return $false
+    }
     try {
-      $code = [int]$response.StatusCode
-      return ($code -ge 200 -and $code -lt 500)
-    } finally {
-      $response.Close()
+      $client.EndConnect($wait)
+    } catch {
+      return $false
     }
-  } catch [System.Net.WebException] {
-    $http = $_.Exception.Response
-    if ($http -is [System.Net.HttpWebResponse]) {
-      try {
-        $code = [int]$http.StatusCode
-        return ($code -ge 200 -and $code -lt 500)
-      } finally {
-        $http.Close()
-      }
+    if (-not $client.Connected) {
+      return $false
     }
-    return $false
+    $stream = $client.GetStream()
+    $stream.ReadTimeout = 20000
+    $payload = [System.Text.Encoding]::ASCII.GetBytes("GET / HTTP/1.0`r`nHost: 127.0.0.1`r`nConnection: close`r`n`r`n")
+    $stream.Write($payload, 0, $payload.Length)
+    $buffer = New-Object byte[] 64
+    $read = $stream.Read($buffer, 0, $buffer.Length)
+    if ($read -le 0) {
+      return $false
+    }
+    $line = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
+    return $line -match "^HTTP/1\.[01] [23]"
   } catch {
     return $false
+  } finally {
+    $client.Close()
   }
 }
 
@@ -106,10 +110,14 @@ function Show-Notice([string]$Text) {
 }
 
 function Stop-StaleServer {
-  Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue | Where-Object {
-    $_.CommandLine -and $_.CommandLine -like "*next*" -and $_.CommandLine -like "*$port*"
+  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -and (
+      ($_.Name -eq "node.exe" -and $_.CommandLine -like "*next*" -and $_.CommandLine -like "*$port*") -or
+      ($_.CommandLine -like "*run-server.cmd*") -or
+      ($_.CommandLine -like "*npm-install.cmd*")
+    )
   } | ForEach-Object {
-    Write-Log "stopping stale node $($_.ProcessId)"
+    Write-Log "stopping stale $($_.Name) $($_.ProcessId)"
     Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
   }
   Start-Sleep -Milliseconds 600
@@ -174,7 +182,14 @@ cd /d "$repo"
 "$npm" install > "$installLog" 2>&1
 exit /b %ERRORLEVEL%
 "@ | Set-Content -Path $installCmd -Encoding ASCII
-      $install = Start-Process -FilePath $installCmd -WorkingDirectory $repo -WindowStyle Minimized -PassThru -Wait
+      $installInfo = New-Object System.Diagnostics.ProcessStartInfo
+      $installInfo.FileName = Join-Path $env:SystemRoot "System32\cmd.exe"
+      $installInfo.Arguments = "/c `"$installCmd`""
+      $installInfo.WorkingDirectory = $repo
+      $installInfo.UseShellExecute = $false
+      $installInfo.CreateNoWindow = $true
+      $install = [System.Diagnostics.Process]::Start($installInfo)
+      $install.WaitForExit()
       if ($install.ExitCode -ne 0) {
         Show-Error "npm install failed. See $installLog"
         exit 1
@@ -185,23 +200,37 @@ exit /b %ERRORLEVEL%
 
     $runner = Join-Path $data "run-server.cmd"
     $nextBin = Join-Path $repo "node_modules\next\dist\bin\next"
+    # CI=1 stops Next from waiting on a keyboard prompt. --webpack avoids the
+    # Turbopack file watcher, which stalls on OneDrive. The window stays hidden.
     @"
 @echo off
 cd /d "$repo"
+set CI=1
+set NEXT_TELEMETRY_DISABLED=1
+set WATCHPACK_POLLING=true
 echo ---- %DATE% %TIME% ---->> "$serverLog"
-"$node" "$nextBin" dev -H 127.0.0.1 -p $port >> "$serverLog" 2>&1
+"$node" "$nextBin" dev --webpack -H 127.0.0.1 -p $port >> "$serverLog" 2>&1
 "@ | Set-Content -Path $runner -Encoding ASCII
 
-    Write-Log "next dev -H 127.0.0.1 -p $port"
-    Start-Process -FilePath $runner -WorkingDirectory $repo -WindowStyle Minimized | Out-Null
+    Write-Log "next dev --webpack -H 127.0.0.1 -p $port"
+    $serverInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $serverInfo.FileName = Join-Path $env:SystemRoot "System32\cmd.exe"
+    $serverInfo.Arguments = "/c `"$runner`""
+    $serverInfo.WorkingDirectory = $repo
+    $serverInfo.UseShellExecute = $false
+    $serverInfo.CreateNoWindow = $true
+    $serverProc = [System.Diagnostics.Process]::Start($serverInfo)
   }
 
-  $deadline = (Get-Date).AddMinutes(3)
+  $deadline = (Get-Date).AddMinutes(4)
   while ((Get-Date) -lt $deadline) {
     if (Test-PageReady) {
       Show-Notice "Opening the sheet."
       Open-Desk
       exit 0
+    }
+    if ($serverProc -and $serverProc.HasExited) {
+      break
     }
     Start-Sleep -Milliseconds 500
   }

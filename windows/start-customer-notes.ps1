@@ -1,12 +1,15 @@
 # Start Customer notes and open the sheet.
-# If the server is already listening, this only opens the browser.
+# The browser opens only after http://127.0.0.1:43123 returns a page.
+# On Windows, `next dev -H ::` can accept a port check and then reset the browser.
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $port = 43123
 $url = "http://127.0.0.1:$port"
 $data = Join-Path $repo ".data"
 $log = Join-Path $data "launcher.log"
+$serverLog = Join-Path $data "server.log"
 $lock = Join-Path $data "launcher.lock"
 
 New-Item -ItemType Directory -Force -Path $data | Out-Null
@@ -18,14 +21,15 @@ function Add-NodeToPath {
     (Join-Path $env:LOCALAPPDATA "Programs\nodejs")
   )
   foreach ($dir in $candidates) {
-    if ($dir -and (Test-Path (Join-Path $dir "npm.cmd"))) {
+    if ($dir -and (Test-Path (Join-Path $dir "node.exe"))) {
       $env:Path = "$dir;$env:Path"
-      return
+      return $dir
     }
   }
+  return $null
 }
 
-Add-NodeToPath
+$nodeDir = Add-NodeToPath
 
 function Write-Log([string]$Message) {
   $line = "{0} {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Message
@@ -38,19 +42,45 @@ function Show-Error([string]$Message) {
   [System.Windows.Forms.MessageBox]::Show($Message, "Customer notes") | Out-Null
 }
 
-function Test-Listening {
-  $client = New-Object System.Net.Sockets.TcpClient
+function Get-ServerLogTail {
+  if (-not (Test-Path $serverLog)) {
+    return "No server log was written."
+  }
+  $lines = Get-Content -Path $serverLog -Tail 25 -ErrorAction SilentlyContinue
+  if (-not $lines) {
+    return "The server log is empty."
+  }
+  return ($lines -join [Environment]::NewLine)
+}
+
+function Test-PageReady {
   try {
-    $wait = $client.BeginConnect("127.0.0.1", $port, $null, $null)
-    if (-not $wait.AsyncWaitHandle.WaitOne(300)) {
-      return $false
+    $request = [System.Net.HttpWebRequest]::Create($url)
+    $request.Method = "GET"
+    $request.Timeout = 8000
+    $request.ReadWriteTimeout = 8000
+    $request.AllowAutoRedirect = $true
+    $request.UserAgent = "CustomerNotesLauncher"
+    $response = $request.GetResponse()
+    try {
+      $code = [int]$response.StatusCode
+      return ($code -ge 200 -and $code -lt 500)
+    } finally {
+      $response.Close()
     }
-    $client.EndConnect($wait)
-    return $true
+  } catch [System.Net.WebException] {
+    $http = $_.Exception.Response
+    if ($http -is [System.Net.HttpWebResponse]) {
+      try {
+        $code = [int]$http.StatusCode
+        return ($code -ge 200 -and $code -lt 500)
+      } finally {
+        $http.Close()
+      }
+    }
+    return $false
   } catch {
     return $false
-  } finally {
-    $client.Close()
   }
 }
 
@@ -58,7 +88,7 @@ function Open-Desk {
   Start-Process $url
 }
 
-function Show-Opening {
+function Show-Notice([string]$Text) {
   try {
     Add-Type -AssemblyName System.Drawing
     Add-Type -AssemblyName System.Windows.Forms
@@ -66,7 +96,7 @@ function Show-Opening {
     $icon.Icon = [System.Drawing.SystemIcons]::Information
     $icon.Visible = $true
     $icon.BalloonTipTitle = "Customer notes"
-    $icon.BalloonTipText = "Opening the sheet."
+    $icon.BalloonTipText = $Text
     $icon.ShowBalloonTip(2500)
     Start-Sleep -Milliseconds 400
     $icon.Dispose()
@@ -75,20 +105,45 @@ function Show-Opening {
   }
 }
 
-Write-Log "launched"
-Show-Opening
+function Stop-StaleServer {
+  Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" -ErrorAction SilentlyContinue | Where-Object {
+    $_.CommandLine -and $_.CommandLine -like "*next*" -and $_.CommandLine -like "*$port*"
+  } | ForEach-Object {
+    Write-Log "stopping stale node $($_.ProcessId)"
+    Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Milliseconds 600
+}
 
-if (Test-Listening) {
+function Find-NodeExe {
+  if ($nodeDir) {
+    $candidate = Join-Path $nodeDir "node.exe"
+    if (Test-Path $candidate) {
+      return $candidate
+    }
+  }
+  $command = Get-Command node.exe -ErrorAction SilentlyContinue
+  if ($command) {
+    return $command.Source
+  }
+  return $null
+}
+
+Write-Log "launched"
+
+if (Test-PageReady) {
+  Show-Notice "Opening the sheet."
   Open-Desk
   exit 0
 }
 
-if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
-  Show-Error "Node.js is not on PATH. Install Node.js 20 or newer, then press the shortcut again."
+Show-Notice "Starting Customer notes."
+
+$node = Find-NodeExe
+if (-not $node) {
+  Show-Error "Node.js is not installed. Install Node.js 20 or newer from https://nodejs.org, then press the shortcut again."
   exit 1
 }
-
-$cmd = Join-Path $env:SystemRoot "System32\cmd.exe"
 
 if ((Test-Path $lock) -and (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalMinutes -ge 3)) {
   Remove-Item $lock -Force -ErrorAction SilentlyContinue
@@ -105,33 +160,55 @@ try {
 
 try {
   if ($weStarted) {
-    if (-not (Test-Path (Join-Path $repo "node_modules"))) {
+    if (-not (Test-Path (Join-Path $repo "node_modules\next"))) {
       Write-Log "npm install"
-      $install = Start-Process -FilePath $cmd -ArgumentList "/c","npm install" -WorkingDirectory $repo -WindowStyle Minimized -PassThru -Wait
+      $npm = Join-Path (Split-Path $node -Parent) "npm.cmd"
+      if (-not (Test-Path $npm)) {
+        Show-Error "npm was not found next to $node."
+        exit 1
+      }
+      $installLog = Join-Path $data "install.log"
+      $installCmd = Join-Path $data "npm-install.cmd"
+      @"
+@echo off
+cd /d "$repo"
+"$npm" install > "$installLog" 2>&1
+exit /b %ERRORLEVEL%
+"@ | Set-Content -Path $installCmd -Encoding ASCII
+      $install = Start-Process -FilePath $installCmd -WorkingDirectory $repo -WindowStyle Minimized -PassThru -Wait
       if ($install.ExitCode -ne 0) {
-        Show-Error "npm install failed. The minimized window has the output."
+        Show-Error "npm install failed. See $installLog"
         exit 1
       }
     }
 
-    if (-not (Test-Path (Join-Path $repo ".env.local"))) {
-      Write-Log "missing .env.local"
-    }
+    Stop-StaleServer
 
-    Write-Log "npm run dev"
-    Start-Process -FilePath $cmd -ArgumentList "/c","npm run dev" -WorkingDirectory $repo -WindowStyle Minimized | Out-Null
+    $runner = Join-Path $data "run-server.cmd"
+    $nextBin = Join-Path $repo "node_modules\next\dist\bin\next"
+    @"
+@echo off
+cd /d "$repo"
+echo ---- %DATE% %TIME% ---->> "$serverLog"
+"$node" "$nextBin" dev -H 127.0.0.1 -p $port >> "$serverLog" 2>&1
+"@ | Set-Content -Path $runner -Encoding ASCII
+
+    Write-Log "next dev -H 127.0.0.1 -p $port"
+    Start-Process -FilePath $runner -WorkingDirectory $repo -WindowStyle Minimized | Out-Null
   }
 
-  $deadline = (Get-Date).AddSeconds(90)
+  $deadline = (Get-Date).AddMinutes(3)
   while ((Get-Date) -lt $deadline) {
-    if (Test-Listening) {
+    if (Test-PageReady) {
+      Show-Notice "Opening the sheet."
       Open-Desk
       exit 0
     }
-    Start-Sleep -Milliseconds 400
+    Start-Sleep -Milliseconds 500
   }
 
-  Show-Error "Customer notes did not start on port $port. Look for the minimized window, or see $log."
+  $tail = Get-ServerLogTail
+  Show-Error "Customer notes did not answer at $url.`r`n`r`n$tail"
   exit 1
 } finally {
   if ($lockStream) {
